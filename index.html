@@ -38,41 +38,43 @@
       --font-sans: 'Manrope', sans-serif;
       --font-heading: 'Archivo', sans-serif;
       --font-mono: 'Oswald', sans-serif;
-      --bg-canvas: #241F1C;
-      --bg-header: rgba(36, 31, 28, 0.96);
-      --bg-card: #302B27;
-      --bg-nested: #3A2C29;
-      --bg-input: #1E1917;
-      --border-subtle: rgba(233, 190, 170, 0.25);
-      --border-strong: rgba(211, 135, 140, 0.58);
-      --text-primary: #FAF3EE;
-      --text-secondary: #E9BEAA;
-      --text-muted: rgba(222, 198, 174, 0.84);
-      --accent-coral: #F2B5B9;
+      /* Espresso, Warm Sand & Rose — Dark Mode (Default) */
+      --bg-canvas: #241C1A;
+      --bg-header: rgba(36, 28, 26, 0.96);
+      --bg-card: #332724;
+      --bg-nested: #41322E;
+      --bg-input: #1E1715;
+      --border-subtle: rgba(222, 198, 174, 0.24);
+      --border-strong: rgba(233, 190, 170, 0.62);
+      --text-primary: #F5ECE4;
+      --text-secondary: #DEC6AE;
+      --text-muted: #B8A394;
+      --accent-coral: #E9BEAA;
       --accent-rose: #D3878C;
-      --accent-berry: #E9BEAA;
-      --accent-plum: #7A3E43;
-      --done-bg: rgba(211, 135, 140, 0.28);
-      --done-border: #E9BEAA;
+      --accent-berry: #D7BEA8;
+      --accent-plum: #6E3B42;
+      --done-bg: rgba(110, 59, 66, 0.34);
+      --done-border: #D3878C;
     }
 
     body.theme-light {
-      --bg-canvas: #F5EDE6;
-      --bg-header: rgba(245, 237, 230, 0.96);
-      --bg-card: #FFFFFF;
-      --bg-nested: #EFE3D8;
-      --bg-input: #FAF6F2;
-      --border-subtle: rgba(58, 44, 41, 0.25);
-      --border-strong: rgba(138, 66, 72, 0.58);
+      /* Warm Sand & Rose — Light Mode (High Contrast) */
+      --bg-canvas: #F3ECE5;
+      --bg-header: rgba(243, 236, 229, 0.96);
+      --bg-card: #FCF9F6;
+      --bg-nested: #EBE1D8;
+      --bg-input: #FFFFFF;
+      --border-subtle: rgba(62, 46, 42, 0.22);
+      --border-strong: rgba(122, 62, 70, 0.52);
       --text-primary: #1F1816;
       --text-secondary: #382825;
       --text-muted: #4E3B37;
-      --accent-coral: #8F4349;
-      --accent-rose: #A65258;
-      --accent-berry: #2E2220;
-      --accent-plum: #7A3E43;
+      --accent-coral: #8A454E;
+      --accent-rose: #A65A64;
+      --accent-berry: #4E3B37;
+      --accent-plum: #7A3E46;
       --done-bg: rgba(211, 135, 140, 0.22);
-      --done-border: #8F4349;
+      --done-border: #8A454E;
     }
 
     * {
@@ -145,11 +147,11 @@
     }
     .accent-pill {
       background-color: var(--accent-plum);
-      color: #FAF3EE;
+      color: #F5ECE4;
       border-color: #E9BEAA;
     }
     .accent-chip {
-      background-color: rgba(211, 135, 140, 0.24);
+      background-color: rgba(211, 135, 140, 0.22);
       color: var(--text-primary);
       border-color: var(--border-strong);
     }
@@ -174,7 +176,7 @@
         <span id="save-badge" class="hidden sm:inline-flex items-center gap-1 text-[11px] font-bold theme-text-primary accent-chip border px-2 py-1 rounded-lg">
           <span class="w-1.5 h-1.5 rounded-full bg-[#D3878C]"></span> Saved
         </span>
-        <button id="theme-toggle-btn" onclick="toggleThemeMode()" title="Switch Theme: Espresso Dark / Warm Sand Light" class="theme-nested hover:opacity-90 active:scale-95 transition border px-2.5 py-2 rounded-xl text-xs font-bold theme-accent-text flex items-center gap-1">
+        <button id="theme-toggle-btn" onclick="toggleThemeMode()" title="Switch Theme: Espresso & Rose Dark / Warm Sand Light" class="theme-nested hover:opacity-90 active:scale-95 transition border px-2.5 py-2 rounded-xl text-xs font-bold theme-accent-text flex items-center gap-1">
           <span id="theme-icon">☀️</span>
         </button>
         <button id="timer-toggle-btn" onclick="toggleTimerDrawer()" class="flex items-center gap-1.5 theme-nested hover:opacity-90 active:scale-95 transition border px-3 py-2 rounded-xl text-xs font-bold theme-accent-text">
@@ -215,7 +217,7 @@
 
   <!-- Toast Notification Banner -->
   <div id="toast-container" class="fixed top-16 left-1/2 -translate-x-1/2 z-50 pointer-events-none transition-all duration-300 opacity-0 translate-y-[-10px]">
-    <div id="toast-message" class="bg-[#3A2C29] border border-[#E9BEAA]/60 text-[#FAF3EE] text-xs font-bold px-4 py-2.5 rounded-full shadow-2xl flex items-center gap-2">
+    <div id="toast-message" class="bg-[#332724] border border-[#D3878C] text-[#F5ECE4] text-xs font-bold px-4 py-2.5 rounded-full shadow-2xl flex items-center gap-2">
     </div>
   </div>
 
@@ -300,7 +302,7 @@
           bbbPercent: 60,
           startDate: '2026-07-12',
           showPlateHelper: true,
-          theme: 'velvet-rose'
+          theme: 'espresso-rose-dark'
         },
         lifts: {
           deadlift: {
@@ -746,12 +748,12 @@
     }
 
     function toggleThemeMode() {
-      const current = appState.settings.theme || 'berry-dark';
-      const next = current === 'blush-light' ? 'berry-dark' : 'blush-light';
+      const current = appState.settings.theme || 'espresso-rose-dark';
+      const next = current === 'warm-sand-light' ? 'espresso-rose-dark' : 'warm-sand-light';
       appState.settings.theme = next;
       saveState();
       renderApp();
-      showToast(next === 'blush-light' ? 'Warm Sand Light theme' : 'Espresso & Rose Dark theme');
+      showToast(next === 'warm-sand-light' ? 'Warm Sand & Rose (Light) theme' : 'Espresso & Rose (Dark) theme');
     }
 
     // =========================================================================
@@ -877,14 +879,14 @@
                     ${c}
                   </button>
                 `).join('')}
-                <button onclick="selectCycle(${appState.totalCycles + 1})" class="px-2.5 py-1.5 rounded-xl text-xs font-bold shrink-0 theme-nested theme-accent-text border border-dashed border-[#D3878C]/70 hover:opacity-85">
+                <button onclick="selectCycle(${appState.totalCycles + 1})" class="px-2.5 py-1.5 rounded-xl text-xs font-bold shrink-0 theme-nested theme-accent-text border border-dashed border-[#CDB9AE]/70 hover:opacity-85">
                   +${appState.totalCycles + 1}
                 </button>
               </div>
             </div>
 
             <!-- Compact Training Max Pill (replaces redundant 3rd card) -->
-            <button onclick="openTmOverrideModal('${liftId}', ${cycle})" title="Tap to edit Training Max or cycle increment" class="theme-nested hover:opacity-90 active:scale-95 transition border border-[#D3878C]/70 rounded-xl px-2.5 py-1.5 text-right shrink-0">
+            <button onclick="openTmOverrideModal('${liftId}', ${cycle})" title="Tap to edit Training Max or cycle increment" class="theme-nested hover:opacity-90 active:scale-95 transition border border-[#CDB9AE]/70 rounded-xl px-2.5 py-1.5 text-right shrink-0">
               <div class="flex items-center justify-end gap-1 text-[9px] font-extrabold uppercase tracking-wider theme-accent-text leading-none">
                 <span>TM</span>
                 <svg class="w-2.5 h-2.5" fill="none" stroke="currentColor" stroke-width="2.5" viewBox="0 0 24 24">
@@ -905,10 +907,10 @@
             ${[1, 2, 3, 4].map(w => {
               const wk = WEEK_CONFIG[w];
               const active = w === week;
-              const isLight = appState.settings.theme === 'blush-light';
+              const isLight = appState.settings.theme === 'warm-sand-light';
               const inactiveClass = isLight
-                ? 'bg-[#E5D4C6] border-transparent text-[#261E1C] hover:bg-[#DCC7B6]'
-                : 'bg-[#4B3934] border-transparent text-[#FAF3EE] hover:bg-[#57423C]';
+                ? 'bg-[#E5D9CE] border-transparent text-[#1F1816] hover:bg-[#DBD0C4]'
+                : 'bg-[#41322E] border-transparent text-[#F5ECE4] hover:bg-[#4D3B37]';
               return `
                 <button onclick="selectWeek(${w})" class="py-2.5 px-1 rounded-xl text-center transition border-2 ${active ? 'accent-pill shadow-md' : inactiveClass}">
                   <div class="text-xs font-extrabold">${wk.label}</div>
@@ -927,7 +929,7 @@
             const hasDone = [0, 1, 2].some(i => appState.completedSets[`c${cycle}-w${week}-${id}-main-${i}`]);
             return `
               <button onclick="selectLift('${id}')" class="relative py-2.5 px-1.5 rounded-2xl border text-center transition ${active ? 'theme-card border-[#D3878C] border-2 theme-text-primary shadow-lg' : 'theme-card opacity-80 hover:opacity-100 theme-text-muted'}">
-                ${hasDone ? '<span class="absolute top-1.5 right-1.5 w-2.5 h-2.5 rounded-full bg-[#D3878C] border border-[#E9BEAA]"></span>' : ''}
+                ${hasDone ? '<span class="absolute top-1.5 right-1.5 w-2.5 h-2.5 rounded-full bg-[#D3878C] border border-[#332724]"></span>' : ''}
                 <div class="text-xs sm:text-sm font-extrabold truncate">${m.shortName}</div>
                 <div class="text-[10px] theme-text-muted truncate mt-0.5">${appState.lifts[id].daySchedule.replace(/\s*\([^)]*\)/g, '')}</div>
               </button>
@@ -1117,7 +1119,7 @@
                     </div>
                   </div>
 
-                  <button onclick="openTmOverrideModal('${liftId}', ${cycle})" class="theme-card hover:opacity-90 border-2 border-[#D3878C]/65 rounded-xl px-3 py-1.5 text-right">
+                  <button onclick="openTmOverrideModal('${liftId}', ${cycle})" class="theme-card hover:opacity-90 border-2 border-[#CDB9AE]/65 rounded-xl px-3 py-1.5 text-right">
                     <div class="text-[10px] font-extrabold uppercase theme-accent-text">TM (90%) ✎</div>
                     <div class="font-mono text-base font-black theme-text-primary">${tm} ${units}</div>
                   </button>
@@ -1549,10 +1551,10 @@
               <h3 class="text-xs font-extrabold uppercase tracking-wider theme-text-primary">Projected 1RM Progression (Cycles 1–${Math.max(5, appState.activeCycle)})</h3>
             </div>
             <div class="flex flex-wrap items-center gap-1.5 text-[11px] font-extrabold">
-              <span class="px-2 py-0.5 rounded-md theme-nested border theme-border flex items-center gap-1.5 theme-text-primary"><span class="w-2.5 h-2.5 rounded-full inline-block" style="background:${appState.settings.theme === 'blush-light' ? '#3A2C29' : (appState.settings.theme || 'velvet-rose') === 'velvet-rose' ? '#F5E3E0' : '#FAF3EE'}"></span>DL</span>
-              <span class="px-2 py-0.5 rounded-md theme-nested border theme-border flex items-center gap-1.5 theme-text-primary"><span class="w-2.5 h-2.5 rounded-full inline-block" style="background:${appState.settings.theme === 'blush-light' ? '#A65258' : (appState.settings.theme || 'velvet-rose') === 'velvet-rose' ? '#F53B7C' : '#E58E94'}"></span>SQ</span>
-              <span class="px-2 py-0.5 rounded-md theme-nested border theme-border flex items-center gap-1.5 theme-text-primary"><span class="w-2.5 h-2.5 rounded-full inline-block" style="background:${appState.settings.theme === 'blush-light' ? '#9C6B3B' : (appState.settings.theme || 'velvet-rose') === 'velvet-rose' ? '#B6C8A9' : '#F4B886'}"></span>BP</span>
-              <span class="px-2 py-0.5 rounded-md theme-nested border theme-border flex items-center gap-1.5 theme-text-primary"><span class="w-2.5 h-2.5 rounded-full inline-block" style="background:${appState.settings.theme === 'blush-light' ? '#4F7768' : (appState.settings.theme || 'velvet-rose') === 'velvet-rose' ? '#F76095' : '#96C9B3'}"></span>OHP</span>
+              <span class="px-2 py-0.5 rounded-md theme-nested border theme-border flex items-center gap-1.5 theme-text-primary"><span class="w-2.5 h-2.5 rounded-full inline-block" style="background:${appState.settings.theme === 'warm-sand-light' ? '#382825' : '#F5ECE4'}"></span>DL</span>
+              <span class="px-2 py-0.5 rounded-md theme-nested border theme-border flex items-center gap-1.5 theme-text-primary"><span class="w-2.5 h-2.5 rounded-full inline-block" style="background:${appState.settings.theme === 'warm-sand-light' ? '#8A454E' : '#D3878C'}"></span>SQ</span>
+              <span class="px-2 py-0.5 rounded-md theme-nested border theme-border flex items-center gap-1.5 theme-text-primary"><span class="w-2.5 h-2.5 rounded-full inline-block" style="background:${appState.settings.theme === 'warm-sand-light' ? '#9C6B3B' : '#F4B886'}"></span>BP</span>
+              <span class="px-2 py-0.5 rounded-md theme-nested border theme-border flex items-center gap-1.5 theme-text-primary"><span class="w-2.5 h-2.5 rounded-full inline-block" style="background:${appState.settings.theme === 'warm-sand-light' ? '#4F7768' : '#96C9B3'}"></span>OHP</span>
             </div>
           </div>
           ${renderProgressionSvgChart()}
@@ -1636,8 +1638,8 @@
             <div class="theme-nested border rounded-xl p-2.5 col-span-2 sm:col-span-3">
               <label class="block text-[10px] font-bold theme-text-muted mb-1">Colour theme</label>
               <select onchange="updateGlobalSetting('theme', this.value)" class="w-full theme-input border rounded-lg px-2.5 py-1.5 text-xs font-bold">
-                <option value="berry-dark" ${(appState.settings.theme || 'berry-dark') !== 'blush-light' ? 'selected' : ''}>Espresso & Rose (Dark)</option>
-                <option value="blush-light" ${appState.settings.theme === 'blush-light' ? 'selected' : ''}>Warm Sand & Rose (Light)</option>
+                <option value="espresso-rose-dark" ${appState.settings.theme !== 'warm-sand-light' ? 'selected' : ''}>Espresso & Rose (Dark)</option>
+                <option value="warm-sand-light" ${appState.settings.theme === 'warm-sand-light' ? 'selected' : ''}>Warm Sand & Rose (Light)</option>
               </select>
             </div>
           </div>
@@ -1720,21 +1722,21 @@
     function renderProgressionSvgChart() {
       const maxCycle = Math.max(5, appState.activeCycle);
       const cycles = Array.from({ length: maxCycle }, (_, i) => i + 1);
-      const isLight = appState.settings.theme === 'blush-light';
+      const isLight = appState.settings.theme === 'warm-sand-light';
       const colors = isLight ? {
-        deadlift: '#3A2C29',
-        squat: '#A65258',
+        deadlift: '#382825',
+        squat: '#8A454E',
         bench: '#9C6B3B',
         ohp: '#4F7768'
       } : {
-        deadlift: '#FAF3EE',
-        squat: '#E58E94',
+        deadlift: '#F5ECE4',
+        squat: '#D3878C',
         bench: '#F4B886',
         ohp: '#96C9B3'
       };
-      const gridColor = isLight ? 'rgba(58, 44, 41, 0.22)' : 'rgba(222, 198, 174, 0.24)';
-      const labelColor = isLight ? '#261E1C' : '#FAF3EE';
-      const dotStroke = isLight ? '#FFFFFF' : '#241F1C';
+      const gridColor = isLight ? 'rgba(62, 46, 42, 0.22)' : 'rgba(222, 198, 174, 0.22)';
+      const labelColor = isLight ? '#1F1816' : '#F5ECE4';
+      const dotStroke = isLight ? '#FCF9F6' : '#241C1A';
 
       const series = {};
       let minVal = Infinity;
@@ -1793,37 +1795,38 @@
         return `<text x="${x}" y="${H - 8}" fill="${labelColor}" font-size="10.5" font-weight="700" font-family="var(--font-mono)" text-anchor="middle">C${c}</text>`;
       }).join('');
 
-      // Collect ending points first so overlapping or near-identical values place one above and one below
-      const endPoints = LIFT_ORDER.map(id => {
+      // Collect ALL plotted points across every cycle so we can show every cycle's number
+      // in a smaller font than the axis (8.5px vs 10.5px) while avoiding overlapping labels
+      const allPoints = [];
+      LIFT_ORDER.forEach(id => {
         const pts = series[id].filter(p => p.val !== null);
-        if (pts.length === 0) return null;
-        const lastPt = pts[pts.length - 1];
-        return {
-          id,
-          pts,
-          lastPt,
-          x: xPos(lastPt.cycle),
-          y: yPos(lastPt.val),
-          val: lastPt.val,
-          placement: 'above',
-          dx: 0
-        };
-      }).filter(Boolean);
+        pts.forEach((p, idx) => {
+          allPoints.push({
+            id,
+            cycle: p.cycle,
+            val: p.val,
+            isLast: idx === pts.length - 1,
+            x: xPos(p.cycle),
+            y: yPos(p.val),
+            placement: 'above',
+            dx: 0
+          });
+        });
+      });
 
-      // Sort by cycle descending, then value descending (or LIFT_ORDER priority) to resolve collisions
-      const sortedEnds = [...endPoints].sort((a, b) => {
-        if (b.lastPt.cycle !== a.lastPt.cycle) return b.lastPt.cycle - a.lastPt.cycle;
+      // Resolve label/dot collisions per cycle column (higher values get priority above, close neighbors alternate below)
+      const sortedPts = [...allPoints].sort((a, b) => {
+        if (b.cycle !== a.cycle) return b.cycle - a.cycle;
         if (b.val !== a.val) return b.val - a.val;
         return LIFT_ORDER.indexOf(a.id) - LIFT_ORDER.indexOf(b.id);
       });
 
       const placedLabels = [];
-      sortedEnds.forEach(item => {
+      sortedPts.forEach(item => {
         const collision = placedLabels.find(p =>
-          Math.abs(p.x - item.x) < 28 && Math.abs(p.y - item.y) < 16
+          Math.abs(p.x - item.x) < 26 && Math.abs(p.y - item.y) < 16
         );
         if (collision) {
-          // Place the second overlapping label below the line and nudge dot slightly so both dots show
           item.placement = collision.placement === 'above' ? 'below' : 'above';
           if (Math.abs(collision.x - item.x) < 2 && Math.abs(collision.y - item.y) < 3) {
             item.dx = 3.5;
@@ -1833,22 +1836,23 @@
         placedLabels.push(item);
       });
 
-      const polylines = endPoints.map(item => {
-        const { id, pts, lastPt, placement, dx } = item;
-        const polyStr = pts.map(p => `${xPos(p.cycle)},${yPos(p.val)}`).join(' ');
-        const dots = pts.map((p, idx) => {
-          const isLast = idx === pts.length - 1;
-          const cx = xPos(p.cycle) + (isLast ? dx : 0);
-          return `<circle cx="${cx}" cy="${yPos(p.val)}" r="4.5" fill="${colors[id]}" stroke="${dotStroke}" stroke-width="1.8" />`;
+      const polylines = LIFT_ORDER.map(id => {
+        const pts = allPoints.filter(p => p.id === id);
+        if (pts.length === 0) return '';
+        const polyStr = pts.map(p => `${p.x + p.dx},${p.y}`).join(' ');
+        const dotsAndLabels = pts.map(p => {
+          const cx = p.x + p.dx;
+          const labelY = p.placement === 'below'
+            ? Math.min(H - padB - 2, p.y + 13.5)
+            : Math.max(11, p.y - 7.5);
+          return `
+            <circle cx="${cx}" cy="${p.y}" r="${p.isLast ? '4.5' : '3.8'}" fill="${colors[id]}" stroke="${dotStroke}" stroke-width="1.6" />
+            <text x="${cx}" y="${labelY}" fill="${colors[id]}" font-size="8.5" font-weight="${p.isLast ? '800' : '600'}" font-family="var(--font-sans)" text-anchor="middle">${p.val}</text>
+          `;
         }).join('');
-        const labelY = placement === 'below' ? yPos(lastPt.val) + 15 : yPos(lastPt.val) - 8;
-        const endLabel = `
-          <text x="${xPos(lastPt.cycle) + dx}" y="${labelY}" fill="${colors[id]}" font-size="10" font-weight="800" font-family="var(--font-mono)" text-anchor="middle">${lastPt.val}</text>
-        `;
         return `
-          <polyline fill="none" stroke="${colors[id]}" stroke-width="3" stroke-linecap="round" stroke-linejoin="round" points="${polyStr}" />
-          ${dots}
-          ${endLabel}
+          <polyline fill="none" stroke="${colors[id]}" stroke-width="2.8" stroke-linecap="round" stroke-linejoin="round" points="${polyStr}" />
+          ${dotsAndLabels}
         `;
       }).join('');
 
@@ -2054,7 +2058,7 @@
     // 12. MASTER RENDER LOOP
     // =========================================================================
     function renderApp() {
-      const isLight = appState.settings.theme === 'blush-light';
+      const isLight = appState.settings.theme === 'warm-sand-light';
       document.body.classList.toggle('theme-light', isLight);
       const themeIcon = document.getElementById('theme-icon');
       if (themeIcon) {
@@ -2070,7 +2074,7 @@
         const btn = document.getElementById(`nav-${tab}`);
         if (!btn) return;
         if (tab === appState.activeTab) {
-          btn.style.backgroundColor = isLight ? 'rgba(143, 67, 73, 0.16)' : 'rgba(211, 135, 140, 0.26)';
+          btn.style.backgroundColor = isLight ? 'rgba(138, 69, 78, 0.14)' : 'rgba(211, 135, 140, 0.22)';
           btn.style.color = 'var(--accent-coral)';
         } else {
           btn.style.backgroundColor = 'transparent';
