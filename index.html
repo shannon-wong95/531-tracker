@@ -1634,14 +1634,6 @@
                 ${appState.settings.showPlateHelper ? 'Shown' : 'Hidden'}
               </button>
             </div>
-
-            <div class="theme-nested border rounded-xl p-2.5 col-span-2 sm:col-span-3">
-              <label class="block text-[10px] font-bold theme-text-muted mb-1">Colour theme</label>
-              <select onchange="updateGlobalSetting('theme', this.value)" class="w-full theme-input border rounded-lg px-2.5 py-1.5 text-xs font-bold">
-                <option value="espresso-rose-dark" ${appState.settings.theme !== 'warm-sand-light' ? 'selected' : ''}>Espresso & Rose (Dark)</option>
-                <option value="warm-sand-light" ${appState.settings.theme === 'warm-sand-light' ? 'selected' : ''}>Warm Sand & Rose (Light)</option>
-              </select>
-            </div>
           </div>
 
           <!-- Per-Lift Input & Override Table -->
