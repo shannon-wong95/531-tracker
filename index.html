@@ -3,7 +3,10 @@
 <head>
   <meta charset="UTF-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no" />
-  <title>5/3/1 Tracker</title>
+  <meta name="application-name" content="Shannon's 5/3/1 Tracker" />
+  <meta name="apple-mobile-web-app-title" content="Shannon's 5/3/1 Tracker" />
+  <meta name="apple-mobile-web-app-capable" content="yes" />
+  <title>Shannon's 5/3/1 Tracker</title>
   <script src="https://cdn.tailwindcss.com"></script>
   <link rel="preconnect" href="https://fonts.googleapis.com">
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
@@ -113,6 +116,19 @@
       border-color: var(--border-strong);
       color: var(--text-primary);
     }
+    select.theme-input {
+      -webkit-appearance: none;
+      -moz-appearance: none;
+      appearance: none;
+      padding-right: 2.1rem;
+      background-repeat: no-repeat;
+      background-position: right 0.7rem center;
+      background-size: 0.9rem 0.9rem;
+      background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' fill='none' viewBox='0 0 24 24' stroke='%23E9BEAA' stroke-width='2.5'%3E%3Cpath stroke-linecap='round' stroke-linejoin='round' d='M19 9l-7 7-7-7'/%3E%3C/svg%3E");
+    }
+    body.theme-light select.theme-input {
+      background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' fill='none' viewBox='0 0 24 24' stroke='%238A454E' stroke-width='2.5'%3E%3Cpath stroke-linecap='round' stroke-linejoin='round' d='M19 9l-7 7-7-7'/%3E%3C/svg%3E");
+    }
     .theme-text-primary { color: var(--text-primary); }
     .theme-text-secondary { color: var(--text-secondary); }
     .theme-text-muted { color: var(--text-muted); }
@@ -164,7 +180,7 @@
     <div class="max-w-3xl mx-auto px-3.5 sm:px-5 flex items-center justify-between gap-2">
       <div>
         <h1 class="text-sm sm:text-base font-extrabold tracking-tight theme-text-primary leading-tight">
-          5/3/1 TRACKER
+          SHANNON'S 5/3/1 TRACKER
         </h1>
         <p id="header-subtitle" class="text-[11px] theme-text-muted font-medium">
           Cycle 5 • Week 1 (3×5+)
@@ -1500,8 +1516,8 @@
             </span>
           </div>
 
-          <div class="overflow-x-auto">
-            <table class="w-full text-left border-collapse">
+          <div class="overflow-x-auto no-scrollbar outline-none">
+            <table class="w-full text-left border-collapse border-0">
               <thead>
                 <tr class="border-b theme-border text-[10px] font-extrabold uppercase tracking-wider theme-text-muted">
                   <th class="py-2.5 px-4 sticky left-0 theme-card">Lift</th>
@@ -1510,11 +1526,13 @@
                   `).join('')}
                 </tr>
               </thead>
-              <tbody class="divide-y theme-border text-xs">
+              <tbody class="text-xs">
                 ${LIFT_ORDER.map((id, rowIdx) => {
                   const cyclesList = Array.from({ length: Math.max(5, appState.activeCycle) }, (_, i) => i + 1);
+                  const isLastRow = rowIdx === LIFT_ORDER.length - 1;
+                  const rowBorderClass = isLastRow ? 'border-b-0' : 'border-b theme-border';
                   return `
-                    <tr class="${rowIdx % 2 === 1 ? 'theme-nested' : ''}">
+                    <tr class="${rowBorderClass} ${rowIdx % 2 === 1 ? 'theme-nested' : ''}">
                       <td class="py-2.5 px-4 font-bold theme-text-primary whitespace-nowrap sticky left-0 ${rowIdx % 2 === 1 ? 'theme-nested' : 'theme-card'}">
                         ${LIFT_META[id].name} ratio
                       </td>
@@ -2016,7 +2034,8 @@
 
     function exportJsonBackup() {
       const json = JSON.stringify(appState, null, 2);
-      downloadTextFile('wendler_bbb_backup.json', json, 'application/json');
+      const dateStr = new Date().toISOString().split('T')[0];
+      downloadTextFile(`shannons-531-tracker-backup-${dateStr}.json`, json, 'application/json');
       showToast('Downloaded JSON backup');
     }
 
