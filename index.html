@@ -220,10 +220,6 @@
           </div>
         </div>
         <div class="flex items-center gap-2 ml-auto">
-          <button id="timer-notif-btn" onclick="requestTimerNotificationPermission()" title="Notification alerts status" class="px-2.5 py-1.5 rounded-lg theme-card text-[11px] font-bold theme-text-secondary border theme-border flex items-center gap-1">
-            <span id="timer-notif-icon">🔔</span>
-            <span id="timer-notif-label" class="hidden sm:inline">Alerts</span>
-          </button>
           <button id="timer-pause-btn" onclick="togglePauseTimer()" class="px-3.5 py-1.5 rounded-lg accent-pill border text-xs font-extrabold shadow">
             Start
           </button>
@@ -653,81 +649,11 @@
     }
 
     // =========================================================================
-    // 3. REST TIMER, BACKGROUND ACCURACY & NOTIFICATIONS
+    // 3. REST TIMER & AUDIO ALERT (WEB AUDIO API)
     // =========================================================================
     let timerSeconds = 120;
-    let timerEndTime = null;
     let timerRunning = false;
     let timerInterval = null;
-
-    function updateNotifStatusUI() {
-      const iconEl = document.getElementById('timer-notif-icon');
-      const labelEl = document.getElementById('timer-notif-label');
-      const btn = document.getElementById('timer-notif-btn');
-      if (!iconEl || !labelEl || !btn) return;
-
-      if (!('Notification' in window)) {
-        iconEl.textContent = '🔕';
-        labelEl.textContent = 'Off';
-        btn.title = 'Notifications not supported on this browser';
-        return;
-      }
-
-      if (Notification.permission === 'granted') {
-        iconEl.textContent = '🔔';
-        labelEl.textContent = 'Alerts On';
-        btn.title = 'Rest timer notifications enabled';
-      } else if (Notification.permission === 'denied') {
-        iconEl.textContent = '🔕';
-        labelEl.textContent = 'Blocked';
-        btn.title = 'Notifications blocked in browser settings';
-      } else {
-        iconEl.textContent = '🔔';
-        labelEl.textContent = 'Enable';
-        btn.title = 'Tap to enable rest timer notifications';
-      }
-    }
-
-    function requestTimerNotificationPermission(silent = false) {
-      if (!('Notification' in window)) {
-        updateNotifStatusUI();
-        return;
-      }
-      if (Notification.permission === 'default') {
-        Notification.requestPermission().then(() => {
-          updateNotifStatusUI();
-          if (!silent && Notification.permission === 'granted') {
-            showToast('Rest timer notifications enabled');
-          }
-        }).catch(() => {});
-      } else if (!silent) {
-        if (Notification.permission === 'granted') {
-          showToast('Timer notifications are already enabled');
-        } else {
-          showToast('Notifications blocked — enable in site settings');
-        }
-      }
-      updateNotifStatusUI();
-    }
-
-    function sendRestCompleteNotification() {
-      try {
-        if (navigator.vibrate) {
-          navigator.vibrate([200, 100, 200]);
-        }
-      } catch (e) {}
-
-      if ('Notification' in window && Notification.permission === 'granted') {
-        try {
-          new Notification('Rest Timer Complete', {
-            body: 'Time for your next set!',
-            vibrate: [200, 100, 200],
-            tag: '531-rest-timer',
-            renotify: true
-          });
-        } catch (e) {}
-      }
-    }
 
     function playTimerBeep() {
       try {
@@ -764,60 +690,37 @@
       if (pauseBtn) {
         pauseBtn.textContent = timerRunning ? 'Pause' : 'Start';
       }
-      updateNotifStatusUI();
     }
 
     function toggleTimerDrawer() {
       const drawer = document.getElementById('timer-drawer');
       if (drawer) drawer.classList.toggle('hidden');
-      updateNotifStatusUI();
-    }
-
-    function finishRestTimer() {
-      clearInterval(timerInterval);
-      timerInterval = null;
-      timerRunning = false;
-      timerEndTime = null;
-      timerSeconds = 0;
-      updateTimerUI();
-      playTimerBeep();
-      sendRestCompleteNotification();
-      showToast('Rest complete! Ready for next set.');
-    }
-
-    function syncRestTimer() {
-      if (!timerRunning || !timerEndTime) return;
-      const remainingMs = timerEndTime - Date.now();
-      if (remainingMs <= 0) {
-        finishRestTimer();
-      } else {
-        timerSeconds = Math.ceil(remainingMs / 1000);
-        updateTimerUI();
-      }
     }
 
     function startRestTimer(seconds) {
       clearInterval(timerInterval);
       timerSeconds = seconds;
-      timerEndTime = Date.now() + seconds * 1000;
       timerRunning = true;
-      if ('Notification' in window && Notification.permission === 'default') {
-        requestTimerNotificationPermission(true);
-      }
       updateTimerUI();
-      timerInterval = setInterval(syncRestTimer, 250);
+      timerInterval = setInterval(() => {
+        if (timerSeconds > 0) {
+          timerSeconds -= 1;
+          updateTimerUI();
+        } else {
+          clearInterval(timerInterval);
+          timerRunning = false;
+          updateTimerUI();
+          playTimerBeep();
+          showToast('Rest complete! Ready for next set.');
+        }
+      }, 1000);
     }
 
     function togglePauseTimer() {
       if (timerRunning) {
-        syncRestTimer();
-        if (timerRunning) {
-          clearInterval(timerInterval);
-          timerInterval = null;
-          timerRunning = false;
-          timerEndTime = null;
-          updateTimerUI();
-        }
+        clearInterval(timerInterval);
+        timerRunning = false;
+        updateTimerUI();
       } else {
         if (timerSeconds <= 0) timerSeconds = 120;
         startRestTimer(timerSeconds);
@@ -826,42 +729,32 @@
 
     function resetRestTimer() {
       clearInterval(timerInterval);
-      timerInterval = null;
       timerRunning = false;
-      timerEndTime = null;
       timerSeconds = 120;
       updateTimerUI();
     }
 
-    document.addEventListener('visibilitychange', () => {
-      if (document.visibilityState === 'visible' && timerRunning) {
-        syncRestTimer();
-      }
-    });
-
     // =========================================================================
-    // 4. UI UTILITIES (TOAST, MODAL, THEME & TM OVERRIDE)
+    // 4. TOAST & MODAL DIALOG HELPERS
     // =========================================================================
     let toastTimeout = null;
     function showToast(msg) {
       const container = document.getElementById('toast-container');
-      const messageEl = document.getElementById('toast-message');
-      if (!container || !messageEl) return;
-      messageEl.textContent = msg;
+      const textEl = document.getElementById('toast-message');
+      if (!container || !textEl) return;
+      textEl.textContent = msg;
       container.classList.remove('opacity-0', 'translate-y-[-10px]');
-      container.classList.add('opacity-100', 'translate-y-0');
       clearTimeout(toastTimeout);
       toastTimeout = setTimeout(() => {
-        container.classList.remove('opacity-100', 'translate-y-0');
         container.classList.add('opacity-0', 'translate-y-[-10px]');
       }, 2400);
     }
 
-    function openModal(html) {
+    function openModal(htmlContent) {
       const backdrop = document.getElementById('modal-backdrop');
       const card = document.getElementById('modal-card');
       if (!backdrop || !card) return;
-      card.innerHTML = html;
+      card.innerHTML = htmlContent;
       backdrop.classList.remove('hidden');
     }
 
@@ -871,104 +764,172 @@
     }
 
     function toggleThemeMode() {
-      appState.settings.theme = appState.settings.theme === 'warm-sand-light'
-        ? 'espresso-rose-dark'
-        : 'warm-sand-light';
+      const current = appState.settings.theme || 'espresso-rose-dark';
+      const next = current === 'warm-sand-light' ? 'espresso-rose-dark' : 'warm-sand-light';
+      appState.settings.theme = next;
       saveState();
       renderApp();
+      showToast(next === 'warm-sand-light' ? 'Warm Sand & Rose (Light) theme' : 'Espresso & Rose (Dark) theme');
     }
 
+    // =========================================================================
+    // 5. TRAINING MAX & MID-PROGRAM INCREMENT OVERRIDE MODAL
+    // =========================================================================
     function openTmOverrideModal(liftId, cycleNum) {
-      const lift = appState.lifts[liftId];
       const meta = LIFT_META[liftId];
+      const lift = appState.lifts[liftId];
       const currentTM = getTrainingMax(liftId, cycleNum);
+      const currentInc = getIncrementForCycle(liftId, cycleNum);
       const units = appState.settings.units;
-      const overrideVal = (lift.tmOverrides && lift.tmOverrides[cycleNum] !== undefined) ? lift.tmOverrides[cycleNum] : '';
 
       openModal(`
         <div class="flex items-center justify-between">
-          <h3 class="text-lg font-extrabold theme-text-primary">${meta.name} — Cycle ${cycleNum}</h3>
+          <div>
+            <span class="text-[11px] font-bold uppercase tracking-wider theme-accent-text">Cycle ${cycleNum} Adjustment</span>
+            <h3 class="text-lg font-extrabold theme-text-primary">${meta.name} Training Max</h3>
+          </div>
           <button onclick="closeModal()" class="w-8 h-8 rounded-full theme-nested theme-text-secondary flex items-center justify-center font-bold">✕</button>
         </div>
+
+        <p class="text-xs theme-text-muted leading-relaxed">
+          Need to adjust your Training Max or change the per-cycle weight jump mid-program (just like your OHP +3 lb change)? Edit below and future cycles will cascade automatically.
+        </p>
+
         <div class="space-y-3">
-          <p class="text-xs theme-text-muted">Current calculated Training Max: <strong class="font-mono theme-text-primary">${currentTM} ${units}</strong></p>
-          <div>
-            <label class="block text-xs font-semibold theme-text-secondary mb-1">Override Cycle ${cycleNum} TM (${units})</label>
-            <input id="override-tm-input" type="number" step="0.5" value="${overrideVal}" placeholder="${currentTM}" class="w-full h-11 px-3 rounded-xl theme-input border text-sm font-mono font-bold" />
-            <p class="text-[10px] theme-text-muted mt-1">Leave blank to use the automatic cycle progression.</p>
+          <div class="theme-nested border rounded-2xl p-3">
+            <label class="block text-xs font-bold theme-text-secondary mb-1">
+              Cycle ${cycleNum} Training Max (${units})
+            </label>
+            <div class="flex items-center gap-2">
+              <input id="modal-tm-input" type="number" step="0.5" value="${currentTM}" class="w-full theme-input border rounded-xl px-3 py-2.5 font-mono text-lg font-bold focus:outline-none" />
+              ${isTmOverridden(liftId, cycleNum) ? `<button onclick="clearTmOverride('${liftId}', ${cycleNum})" class="px-3 py-2.5 rounded-xl theme-card theme-accent-text text-xs font-bold border theme-border shrink-0">Reset</button>` : ''}
+            </div>
           </div>
-          <button onclick="saveTmOverride('${liftId}', ${cycleNum})" class="w-full py-3 rounded-xl accent-pill border font-extrabold text-sm">
-            Save Training Max
+
+          <div class="theme-nested border rounded-2xl p-3">
+            <label class="block text-xs font-bold theme-text-secondary mb-1">
+              Cycle Increment from Cycle ${cycleNum} Onward (+${units})
+            </label>
+            <input id="modal-inc-input" type="number" step="0.5" value="${currentInc}" class="w-full theme-input border rounded-xl px-3 py-2.5 font-mono text-lg font-bold focus:outline-none" />
+            <p class="text-[11px] theme-text-muted mt-1">
+              Applies to Cycle ${cycleNum} and all subsequent cycles unless overridden later.
+            </p>
+          </div>
+        </div>
+
+        <div class="flex items-center gap-2 pt-2">
+          <button onclick="closeModal()" class="flex-1 py-3 rounded-xl theme-nested theme-text-primary text-xs font-bold border theme-border">
+            Cancel
+          </button>
+          <button onclick="saveTmAndIncrementOverride('${liftId}', ${cycleNum})" class="flex-1 py-3 rounded-xl accent-pill border text-xs font-extrabold shadow-lg">
+            Save & Cascade
           </button>
         </div>
       `);
     }
 
-    function saveTmOverride(liftId, cycleNum) {
-      const raw = document.getElementById('override-tm-input').value.trim();
-      if (!appState.lifts[liftId].tmOverrides) appState.lifts[liftId].tmOverrides = {};
-      if (raw === '') {
-        delete appState.lifts[liftId].tmOverrides[cycleNum];
-      } else {
-        appState.lifts[liftId].tmOverrides[cycleNum] = Number(raw);
+    function saveTmAndIncrementOverride(liftId, cycleNum) {
+      const tmVal = parseFloat(document.getElementById('modal-tm-input').value);
+      const incVal = parseFloat(document.getElementById('modal-inc-input').value);
+      const lift = appState.lifts[liftId];
+
+      if (!isNaN(incVal) && incVal >= 0) {
+        const existingRules = (lift.incrementRules || []).filter(r => Number(r.fromCycle) !== cycleNum);
+        existingRules.push({ fromCycle: cycleNum, increment: incVal });
+        lift.incrementRules = existingRules;
+      }
+
+      if (!isNaN(tmVal) && tmVal > 0) {
+        if (!lift.tmOverrides) lift.tmOverrides = {};
+        lift.tmOverrides[cycleNum] = tmVal;
+      }
+
+      saveState();
+      closeModal();
+      renderApp();
+      showToast(`Updated ${LIFT_META[liftId].shortName} from Cycle ${cycleNum}`);
+    }
+
+    function clearTmOverride(liftId, cycleNum) {
+      const lift = appState.lifts[liftId];
+      if (lift.tmOverrides) {
+        delete lift.tmOverrides[cycleNum];
       }
       saveState();
       closeModal();
       renderApp();
-      showToast(`Updated ${LIFT_META[liftId].shortName} Cycle ${cycleNum} TM`);
+      showToast(`Cleared manual TM override for Cycle ${cycleNum}`);
     }
 
     // =========================================================================
-    // 5. VIEW 1: WORKOUT VIEW
+    // 6. VIEW 1: WORKOUT TRACKER (GYM MODE)
     // =========================================================================
     function renderWorkoutView() {
       const cycle = appState.activeCycle;
       const week = appState.activeWeek;
       const liftId = appState.activeLift;
-      const lift = appState.lifts[liftId];
       const meta = LIFT_META[liftId];
-      const units = appState.settings.units;
+      const lift = appState.lifts[liftId];
       const tm = getTrainingMax(liftId, cycle);
       const mainSets = getMainSets(liftId, cycle, week);
-      const bbb = getBbbInfo(liftId, cycle, week);
-      const isLight = appState.settings.theme === 'warm-sand-light';
-      const inactiveClass = isLight
-        ? 'bg-[#E5D9CE] border-transparent text-[#1F1816] hover:bg-[#DBD0C4]'
-        : 'bg-[#41322E] border-transparent text-[#F5ECE4] hover:bg-[#4D3B37]';
+      const bbbInfo = getBbbInfo(liftId, cycle, week);
+      const units = appState.settings.units;
 
-      const cyclesArr = Array.from({ length: appState.totalCycles }, (_, i) => i + 1);
-      const inc = getIncrementForCycle(liftId, cycle);
+      const amrapReps = getLoggedAmrapReps(cycle, liftId, week);
+      const topSetWeight = mainSets[2].weight;
+      const est1RM = week !== 4 ? calcEpley1RM(topSetWeight, amrapReps) : null;
+      const allTimeBest = getAllTimeBest1RM(liftId);
+      const isNewPR = est1RM && est1RM >= allTimeBest.e1rm && amrapReps > 0;
+
+      const cycleOptions = Array.from({ length: appState.totalCycles }, (_, i) => i + 1);
 
       return `
-        <!-- Cycle & Week Controls -->
+        <!-- Cycle, Compact TM Trigger & Week Selector Card -->
         <section class="theme-card border rounded-2xl p-3.5 space-y-3 shadow-md">
           <div class="flex items-center justify-between gap-2">
-            <div class="flex items-center gap-1.5 overflow-x-auto no-scrollbar py-0.5 flex-1">
-              <span class="text-[10px] font-extrabold uppercase tracking-wider theme-text-muted mr-1 shrink-0">Cycle:</span>
-              ${cyclesArr.map(c => `
-                <button onclick="selectCycle(${c})" class="w-8 h-8 rounded-full text-xs font-mono font-extrabold shrink-0 transition border-2 ${c === cycle ? 'accent-pill shadow' : inactiveClass}">
-                  ${c}
+            <div class="flex items-center gap-2 min-w-0">
+              <span class="text-[11px] font-bold uppercase tracking-wider theme-text-muted shrink-0">Cycle:</span>
+              <div class="flex items-center gap-1.5 overflow-x-auto no-scrollbar py-0.5">
+                ${cycleOptions.map(c => `
+                  <button onclick="selectCycle(${c})" class="px-3 py-1.5 rounded-xl text-xs font-extrabold shrink-0 transition border ${c === cycle ? 'accent-pill shadow-md' : 'theme-nested border-transparent theme-text-primary hover:opacity-85'}">
+                    ${c}
+                  </button>
+                `).join('')}
+                <button onclick="selectCycle(${appState.totalCycles + 1})" class="px-2.5 py-1.5 rounded-xl text-xs font-bold shrink-0 theme-nested theme-accent-text border border-dashed border-[#CDB9AE]/70 hover:opacity-85">
+                  +${appState.totalCycles + 1}
                 </button>
-              `).join('')}
-              <button onclick="addNewCycle()" class="px-2.5 h-8 rounded-full text-[11px] font-mono font-bold shrink-0 border border-dashed theme-border theme-text-secondary hover:opacity-80">
-                +${appState.totalCycles + 1}
-              </button>
+              </div>
             </div>
-            <button onclick="openTmOverrideModal('${liftId}', ${cycle})" class="shrink-0 theme-nested border theme-border rounded-xl px-2.5 py-1.5 text-center hover:opacity-90">
-              <div class="text-[9px] font-bold uppercase theme-text-muted">TM ✎</div>
-              <div class="font-mono text-sm font-black theme-text-primary leading-tight">${tm} <span class="text-[10px] font-normal theme-text-muted">${units}</span></div>
-              <div class="text-[9px] font-mono theme-accent-text">+${inc} ${units}</div>
+
+            <!-- Compact Training Max Pill (replaces redundant 3rd card) -->
+            <button onclick="openTmOverrideModal('${liftId}', ${cycle})" title="Tap to edit Training Max or cycle increment" class="theme-nested hover:opacity-90 active:scale-95 transition border border-[#CDB9AE]/70 rounded-xl px-2.5 py-1.5 text-right shrink-0">
+              <div class="flex items-center justify-end gap-1 text-[9px] font-extrabold uppercase tracking-wider theme-accent-text leading-none">
+                <span>TM</span>
+                <svg class="w-2.5 h-2.5" fill="none" stroke="currentColor" stroke-width="2.5" viewBox="0 0 24 24">
+                  <path stroke-linecap="round" stroke-linejoin="round" d="M15.232 5.232l3.536 3.536m-2.036-5.036a2.5 2.5 0 113.536 3.536L6.5 21.036H3v-3.572L16.732 3.732z" />
+                </svg>
+              </div>
+              <div class="font-mono text-xs font-black theme-text-primary leading-tight mt-0.5">
+                ${tm} <span class="text-[10px] font-semibold theme-text-muted">${units}</span>
+              </div>
+              <div class="text-[9px] font-semibold leading-none mt-0.5 ${isTmOverridden(liftId, cycle) ? 'theme-accent-text font-bold' : 'theme-text-muted'}">
+                ${isTmOverridden(liftId, cycle) ? 'Manual override' : `+${getIncrementForCycle(liftId, cycle)} ${units}`}
+              </div>
             </button>
           </div>
 
-          <!-- Week Selector Tabs (with top-right completion dot when all 4 lifts are done) -->
+          <!-- Week Selector Tabs -->
           <div class="grid grid-cols-4 gap-1.5">
             ${[1, 2, 3, 4].map(w => {
               const wk = WEEK_CONFIG[w];
               const active = w === week;
               const isWeekDone = LIFT_ORDER.every(id =>
-                [0, 1, 2].every(i => appState.completedSets[`c${cycle}-w${w}-${id}-main-${i}`])
+                [0, 1, 2].every(i => !!appState.completedSets[`c${cycle}-w${w}-${id}-main-${i}`])
               );
+              const isLight = appState.settings.theme === 'warm-sand-light';
+              const inactiveClass = isLight
+                ? 'bg-[#E5D9CE] border-transparent text-[#1F1816] hover:bg-[#DBD0C4]'
+                : 'bg-[#41322E] border-transparent text-[#F5ECE4] hover:bg-[#4D3B37]';
               return `
                 <button onclick="selectWeek(${w})" class="relative py-2.5 px-1 rounded-xl text-center transition border-2 ${active ? 'accent-pill shadow-md' : inactiveClass}">
                   ${isWeekDone ? '<span class="absolute top-1.5 right-1.5 w-2.5 h-2.5 rounded-full bg-[#D3878C] border border-[#332724]"></span>' : ''}
@@ -980,67 +941,92 @@
           </div>
         </section>
 
-        <!-- Lift Selector Pills -->
+        <!-- Lift Switcher Pills -->
         <section class="grid grid-cols-4 gap-1.5">
           ${LIFT_ORDER.map(id => {
+            const m = LIFT_META[id];
             const active = id === liftId;
-            const isLiftDone = [0, 1, 2].every(i => appState.completedSets[`c${cycle}-w${week}-${id}-main-${i}`]);
+            const hasDone = [0, 1, 2].some(i => appState.completedSets[`c${cycle}-w${week}-${id}-main-${i}`]);
             return `
-              <button onclick="selectLift('${id}')" class="relative py-2.5 px-1.5 rounded-2xl text-center transition border-2 ${active ? 'accent-pill shadow-md' : 'theme-card theme-border theme-text-primary hover:opacity-90'}">
-                ${isLiftDone ? '<span class="absolute top-1.5 right-1.5 w-2.5 h-2.5 rounded-full bg-[#D3878C] border border-[#332724]"></span>' : ''}
-                <div class="text-xs sm:text-sm font-extrabold">${LIFT_META[id].shortName}</div>
-                <div class="text-[10px] ${active ? 'opacity-90' : 'theme-text-muted'}">${appState.lifts[id].daySchedule}</div>
+              <button onclick="selectLift('${id}')" class="relative py-2.5 px-1.5 rounded-2xl border text-center transition ${active ? 'theme-card border-[#D3878C] border-2 theme-text-primary shadow-lg' : 'theme-card opacity-80 hover:opacity-100 theme-text-muted'}">
+                ${hasDone ? '<span class="absolute top-1.5 right-1.5 w-2.5 h-2.5 rounded-full bg-[#D3878C] border border-[#332724]"></span>' : ''}
+                <div class="text-xs sm:text-sm font-extrabold truncate">${m.shortName}</div>
+                <div class="text-[10px] theme-text-muted truncate mt-0.5">${appState.lifts[id].daySchedule.replace(/\s*\([^)]*\)/g, '')}</div>
               </button>
             `;
           }).join('')}
         </section>
 
-        <!-- Main Sets Card -->
-        <section class="theme-card border rounded-2xl p-4 space-y-3 shadow-md">
+        <!-- Main 5/3/1 Working Sets -->
+        <section class="theme-card border rounded-2xl p-4 space-y-3">
           <div class="flex items-center justify-between">
-            <h2 class="text-xs font-extrabold uppercase tracking-wider theme-text-primary">Main Sets</h2>
-            <span class="text-[11px] font-semibold theme-text-muted">${appState.settings.displayMode === 'plates' ? 'Plates only' : 'Bar + plates'}</span>
+            <h3 class="text-xs font-extrabold uppercase tracking-wider theme-text-primary">
+              MAIN SETS
+            </h3>
+            <span class="text-[11px] theme-text-muted font-semibold">
+              ${appState.settings.displayMode === 'plates' ? 'Plates-only mode' : 'Bar + plates'}
+            </span>
           </div>
 
           <div class="space-y-2.5">
             ${mainSets.map((s, idx) => {
               const setKey = `c${cycle}-w${week}-${liftId}-main-${idx}`;
               const done = !!appState.completedSets[setKey];
-              const amrapReps = s.isAmrap ? getLoggedAmrapReps(cycle, liftId, week) : null;
-              const est1rm = (s.isAmrap && amrapReps > 0) ? calcEpley1RM(s.weight, amrapReps) : 0;
-
+              const isPrSet = s.isAmrap;
               return `
-                <div class="border rounded-2xl p-3.5 transition ${done ? 'theme-done-card' : 'theme-nested'} ${s.isAmrap ? 'pr-glow border-2 border-[#E9BEAA]/60' : ''}">
-                  <div class="flex items-center gap-3">
-                    <button onclick="toggleSetComplete('${setKey}')" class="w-11 h-11 rounded-xl border-2 flex items-center justify-center font-mono text-sm font-black shrink-0 transition ${done ? 'accent-pill' : 'theme-card theme-border theme-text-primary'}">
-                      ${done ? '✓' : 'S' + s.setNum}
-                    </button>
-                    <div class="flex-1 min-w-0">
-                      <div class="flex flex-wrap items-baseline gap-2">
-                        <span class="font-mono text-2xl font-black theme-text-primary leading-none">${s.displayWeight}</span>
-                        <span class="text-xs font-bold theme-text-muted">${units}</span>
-                        <span class="text-sm font-extrabold theme-accent-text">× ${s.reps}${s.isAmrap ? '+' : ''} reps</span>
-                      </div>
-                      <div class="flex flex-wrap items-center gap-2 mt-1">
-                        <span class="text-[11px] theme-text-muted">${s.pct}% of TM</span>
-                        ${appState.settings.showPlateHelper ? `<span class="text-[10px] font-mono font-bold theme-text-primary theme-input border px-2 py-0.5 rounded-md">${s.plates}</span>` : ''}
+                <div class="rounded-2xl border p-3.5 transition ${done ? 'theme-done-card' : isPrSet ? 'theme-nested border-[#D3878C] border-2 pr-glow' : 'theme-nested'}">
+                  <div class="flex items-center justify-between gap-3">
+                    <div class="flex items-center gap-3">
+                      <button onclick="toggleSetComplete('${setKey}')" class="w-11 h-11 rounded-2xl flex items-center justify-center font-black text-sm transition active:scale-90 shrink-0 ${done ? 'accent-pill border-2 shadow-lg' : isPrSet ? 'accent-chip border-2 theme-accent-text' : 'theme-card border theme-border theme-text-primary'}">
+                        ${done ? '✓' : `S${idx + 1}`}
+                      </button>
+                      <div>
+                        <div class="flex items-baseline gap-2">
+                          <span class="font-mono text-2xl font-black theme-text-primary">${s.displayWeight}</span>
+                          <span class="text-xs font-bold theme-text-muted">${units}</span>
+                          <span class="font-mono text-sm font-extrabold ${isPrSet ? 'theme-accent-text' : 'theme-text-secondary'}">
+                            × ${s.reps}${s.isAmrap ? '+' : ''} reps
+                          </span>
+                        </div>
+                        <div class="flex flex-wrap items-center gap-2 mt-0.5">
+                          <span class="text-[11px] font-bold theme-text-muted">${s.pct}% of TM</span>
+                          ${appState.settings.showPlateHelper ? `<span class="text-[11px] font-mono font-semibold theme-text-primary theme-card border theme-border px-2 py-0.5 rounded-md">${s.plates}</span>` : ''}
+                        </div>
                       </div>
                     </div>
-                    ${s.isAmrap ? `
-                      <span class="hidden sm:inline-block text-[10px] font-extrabold uppercase tracking-wider px-2.5 py-1 rounded-full accent-chip border">AMRAP PR</span>
+
+                    ${isPrSet ? `
+                      <span class="px-2.5 py-1 rounded-lg accent-pill border text-[10px] font-black uppercase tracking-wider shrink-0">
+                        AMRAP PR
+                      </span>
                     ` : ''}
                   </div>
 
-                  ${s.isAmrap ? `
-                    <div class="mt-3 pt-3 border-t theme-border flex items-center justify-between gap-2">
+                  <!-- Interactive AMRAP PR Logger on Set 3 (Weeks 1-3) -->
+                  ${isPrSet ? `
+                    <div class="mt-3 pt-3 border-t theme-border flex flex-wrap items-center justify-between gap-3">
                       <div>
                         <div class="text-xs font-extrabold theme-accent-text">Log top-set reps</div>
-                        <div class="text-[11px] theme-text-muted">Target: ${s.reps}+ reps ${est1rm > 0 ? `• Est 1RM: <strong class="font-mono theme-text-primary">${est1rm} ${units}</strong>` : ''}</div>
+                        <div class="text-[11px] theme-text-muted font-medium">
+                          ${est1RM ? `Est. 1RM: <strong class="theme-text-primary font-mono">${est1RM} ${units}</strong> ${isNewPR ? '<span class="theme-accent-text font-extrabold ml-1">★ ALL-TIME PR!</span>' : ''}` : `Target: ${s.reps}+ reps`}
+                        </div>
                       </div>
+
                       <div class="flex items-center gap-1.5">
-                        <button onclick="adjustAmrapReps(${cycle}, '${liftId}', ${week}, -1)" class="w-10 h-10 rounded-xl theme-card border theme-border text-lg font-black theme-text-primary">−</button>
-                        <input type="number" inputmode="numeric" value="${amrapReps !== null ? amrapReps : ''}" placeholder="—" onchange="handleAmrapDirectInput(${cycle}, '${liftId}', ${week}, this.value)" class="w-14 h-10 rounded-xl theme-input border text-center font-mono text-base font-black" />
-                        <button onclick="adjustAmrapReps(${cycle}, '${liftId}', ${week}, 1)" class="w-10 h-10 rounded-xl accent-pill border text-lg font-black">+</button>
+                        <button onclick="adjustAmrapReps(${cycle}, '${liftId}', ${week}, -1)" class="w-11 h-11 rounded-xl theme-card hover:opacity-85 active:scale-95 theme-text-primary font-black text-xl border theme-border flex items-center justify-center">
+                          −
+                        </button>
+                        <input
+                          type="number"
+                          inputmode="numeric"
+                          placeholder="—"
+                          value="${amrapReps !== null ? amrapReps : ''}"
+                          onchange="handleAmrapDirectInput(${cycle}, '${liftId}', ${week}, this.value)"
+                          class="w-14 h-11 rounded-xl theme-input border-2 text-center font-mono text-xl font-black theme-accent-text focus:outline-none"
+                        />
+                        <button onclick="adjustAmrapReps(${cycle}, '${liftId}', ${week}, 1)" class="w-11 h-11 rounded-xl accent-pill border hover:opacity-90 active:scale-95 font-black text-xl flex items-center justify-center shadow-md">
+                          +
+                        </button>
                       </div>
                     </div>
                   ` : ''}
@@ -1050,77 +1036,121 @@
           </div>
         </section>
 
-        <!-- Boring But Big Volume Sets Card -->
-        <section class="theme-card border rounded-2xl p-4 space-y-3 shadow-md">
-          <div class="flex items-center justify-between">
+        <!-- Supplemental Volume Sets -->
+        <section class="theme-card border rounded-2xl p-4 space-y-3">
+          <div class="flex items-center justify-between gap-2">
             <div>
-              <h2 class="text-xs font-extrabold uppercase tracking-wider theme-text-primary">Boring But Big (${bbb.bbbLiftName})</h2>
-              <p class="text-[11px] theme-text-muted mt-0.5">${bbb.sets} × ${bbb.reps} @ <strong class="font-mono theme-text-primary">${bbb.displayWeight} ${units}</strong> (${bbb.pct}% TM)</p>
+              <div class="flex items-center gap-2">
+                <h3 class="text-xs font-extrabold uppercase tracking-wider theme-accent-text">
+                  VOLUME SETS (${bbbInfo.sets} × ${bbbInfo.reps})
+                </h3>
+                <span class="text-[10px] font-bold px-2 py-0.5 rounded accent-chip border">
+                  ${bbbInfo.pct}% TM
+                </span>
+              </div>
+              <p class="text-xs theme-text-muted mt-0.5 font-medium">
+                ${bbbInfo.bbbLiftName}: <strong class="font-mono theme-text-primary text-sm">${bbbInfo.displayWeight} ${units}</strong>
+                ${appState.settings.showPlateHelper && bbbInfo.plates !== 'Empty bar' && bbbInfo.plates !== 'Bar only' ? `<span class="text-[11px] font-mono theme-text-secondary ml-1">(${bbbInfo.plates})</span>` : ''}
+              </p>
             </div>
-            ${appState.settings.showPlateHelper ? `<span class="text-[10px] font-mono font-bold theme-text-primary theme-input border px-2 py-0.5 rounded-md">${bbb.plates}</span>` : ''}
+            <button onclick="startRestTimer(90)" class="px-2.5 py-1.5 rounded-xl theme-nested hover:opacity-85 text-[11px] font-extrabold theme-accent-text border theme-border shrink-0">
+              90s rest
+            </button>
           </div>
-          <div class="grid grid-cols-5 gap-1.5">
-            ${Array.from({ length: bbb.sets }, (_, i) => {
+
+          <!-- Tap-to-Check Volume Set Bubbles -->
+          <div class="grid grid-cols-${bbbInfo.sets} gap-2">
+            ${Array.from({ length: bbbInfo.sets }, (_, i) => {
               const bbbKey = `c${cycle}-w${week}-${liftId}-bbb-${i}`;
               const done = !!appState.completedSets[bbbKey];
               return `
-                <button onclick="toggleSetComplete('${bbbKey}')" class="py-2.5 rounded-xl border text-center transition ${done ? 'theme-done-card theme-accent-text' : 'theme-nested theme-text-primary'}">
-                  <div class="text-[10px] font-bold opacity-80">Set ${i + 1}</div>
-                  <div class="font-mono text-xs font-black">${done ? '✓' : bbb.reps}</div>
+                <button onclick="toggleSetComplete('${bbbKey}')" class="py-3 px-1 rounded-2xl border flex flex-col items-center justify-center transition active:scale-95 ${done ? 'theme-done-card theme-text-primary font-extrabold' : 'theme-nested theme-text-primary'}">
+                  <span class="text-[10px] font-bold uppercase opacity-80">Set ${i + 1}</span>
+                  <span class="font-mono text-sm font-black mt-0.5">${done ? '✓' : `${bbbInfo.reps}`}</span>
                 </button>
               `;
             }).join('')}
           </div>
         </section>
+
+        <!-- Quick Preview of Today's Accessories -->
+        <section class="theme-card border rounded-2xl p-4 flex items-center justify-between gap-3">
+          <div>
+            <h4 class="text-xs font-extrabold uppercase tracking-wider theme-text-secondary">
+              ${meta.shortName} Day Accessories & Core
+            </h4>
+            <p class="text-xs theme-text-muted mt-0.5">
+              ${(appState.accessories[liftId] || []).map(a => a.name).slice(0, 3).join(' • ')}...
+            </p>
+          </div>
+          <button onclick="switchTab('accessories')" class="px-3.5 py-2 rounded-xl theme-nested hover:opacity-85 text-xs font-bold theme-accent-text border theme-border shrink-0">
+            Open list →
+          </button>
+        </section>
       `;
     }
 
     // =========================================================================
-    // 6. VIEW 2: SCHEDULE OVERVIEW
+    // 7. VIEW 2: SCHEDULE (FULL CYCLE OVERVIEW — REPLICATES "5/3/1 Schedule")
     // =========================================================================
     function renderScheduleView() {
       const cycle = appState.activeCycle;
       const units = appState.settings.units;
+
       return `
-        <section class="theme-card border rounded-2xl p-4 space-y-3 shadow-md">
-          <div class="flex items-center justify-between">
+        <section class="theme-card border rounded-2xl p-4 space-y-4 shadow-lg">
+          <div class="flex items-center justify-between gap-2">
             <div>
-              <h2 class="text-base font-black theme-text-primary">Cycle ${cycle} Schedule</h2>
+              <h2 class="text-base sm:text-lg font-black theme-text-primary">Cycle ${cycle} Schedule</h2>
               <p class="text-xs theme-text-muted">${getCycleDateRange(cycle)}</p>
             </div>
-            <div class="flex items-center gap-1.5">
-              <button onclick="selectCycle(${Math.max(1, cycle - 1)})" class="w-8 h-8 rounded-lg theme-nested border theme-border font-bold theme-text-primary">‹</button>
-              <span class="font-mono text-xs font-extrabold px-2 theme-accent-text">C${cycle}</span>
-              <button onclick="selectCycle(${cycle + 1})" class="w-8 h-8 rounded-lg theme-nested border theme-border font-bold theme-text-primary">›</button>
+            <div class="flex items-center gap-2 shrink-0">
+              <button
+                onclick="selectCycle(${Math.max(1, cycle - 1)})"
+                class="w-9 h-9 rounded-xl theme-nested border theme-border theme-text-primary hover:opacity-85 active:scale-95 transition flex items-center justify-center font-bold text-sm"
+                title="Previous cycle"
+              >
+                ‹
+              </button>
+              <span class="font-mono text-sm font-black theme-text-primary min-w-[28px] text-center">C${cycle}</span>
+              <button
+                onclick="selectCycle(${cycle + 1})"
+                class="w-9 h-9 rounded-xl theme-nested border theme-border theme-text-primary hover:opacity-85 active:scale-95 transition flex items-center justify-center font-bold text-sm"
+                title="Next cycle"
+              >
+                ›
+              </button>
             </div>
           </div>
 
-          <div class="space-y-2.5">
+          <div class="space-y-3">
             ${[1, 2, 3, 4].map(w => {
               const wk = WEEK_CONFIG[w];
-              const isWeekDone = LIFT_ORDER.every(id =>
-                [0, 1, 2].every(i => appState.completedSets[`c${cycle}-w${w}-${id}-main-${i}`])
-              );
               return `
-                <div class="theme-nested border rounded-xl p-3 space-y-2">
-                  <div class="flex items-center justify-between">
-                    <div class="flex items-center gap-2">
-                      <span class="text-xs font-extrabold theme-text-primary">${wk.label}</span>
-                      <span class="text-[10px] font-mono theme-accent-text font-bold">${wk.scheme}</span>
-                    </div>
-                    ${isWeekDone ? '<span class="text-[10px] font-bold accent-chip border px-2 py-0.5 rounded-full">Completed ✓</span>' : ''}
+                <div class="theme-nested border rounded-2xl p-3.5 space-y-2.5">
+                  <div class="flex items-baseline gap-2">
+                    <h3 class="text-sm font-extrabold theme-text-primary">${wk.label}</h3>
+                    <span class="text-xs font-mono font-bold theme-accent-text">${wk.scheme}</span>
                   </div>
-                  <div class="grid grid-cols-2 sm:grid-cols-4 gap-1.5">
-                    ${LIFT_ORDER.map(id => {
-                      const sets = getMainSets(id, cycle, w);
+
+                  <div class="grid grid-cols-2 sm:grid-cols-4 gap-2">
+                    ${LIFT_ORDER.map(liftId => {
+                      const meta = LIFT_META[liftId];
+                      const sets = getMainSets(liftId, cycle, w);
                       const topSet = sets[2];
-                      const loggedReps = getLoggedAmrapReps(cycle, id, w);
-                      const done = [0, 1, 2].every(i => appState.completedSets[`c${cycle}-w${w}-${id}-main-${i}`]);
+                      const loggedReps = w !== 4 ? getLoggedAmrapReps(cycle, liftId, w) : null;
+                      const subText = loggedReps !== null
+                        ? `Logged: ${loggedReps} reps`
+                        : `Target: ${topSet.reps}${topSet.isAmrap ? '+' : ''}`;
+
                       return `
-                        <button onclick="jumpToWorkout(${cycle}, ${w}, '${id}')" class="p-2 rounded-lg border text-left transition ${done ? 'theme-done-card' : 'theme-card theme-border hover:opacity-90'}">
-                          <div class="text-[10px] font-bold theme-text-secondary">${LIFT_META[id].shortName}</div>
-                          <div class="font-mono text-xs font-black theme-text-primary">${topSet.displayWeight} ${units}</div>
-                          <div class="text-[10px] theme-text-muted">${loggedReps !== null ? `Logged: ${loggedReps} reps` : `Target: ${topSet.reps}${topSet.isAmrap ? '+' : ''}`}</div>
+                        <button
+                          onclick="jumpToWorkout(${cycle}, ${w}, '${liftId}')"
+                          class="theme-card border theme-border hover:border-[#D3878C] active:scale-[0.98] transition rounded-xl p-3 text-left"
+                        >
+                          <div class="text-xs font-bold theme-text-secondary">${meta.shortName}</div>
+                          <div class="font-mono text-sm sm:text-base font-black theme-text-primary mt-0.5">${topSet.displayWeight} ${units}</div>
+                          <div class="text-[11px] theme-text-muted mt-0.5">${subText}</div>
                         </button>
                       `;
                     }).join('')}
@@ -1134,68 +1164,127 @@
     }
 
     // =========================================================================
-    // 7. VIEW 3: ACCESSORIES CHECKLIST
+    // 8. VIEW 3: ACCESSORIES & CORE (REPLICATES "Sheet1")
     // =========================================================================
     function renderAccessoriesView() {
       const cycle = appState.activeCycle;
       const week = appState.activeWeek;
       const liftId = appState.activeLift;
+      const meta = LIFT_META[liftId];
       const items = appState.accessories[liftId] || [];
 
-      return `
-        <section class="grid grid-cols-4 gap-1.5">
-          ${LIFT_ORDER.map(id => {
-            const active = id === liftId;
-            return `
-              <button onclick="selectLift('${id}')" class="py-2.5 px-1.5 rounded-2xl text-center transition border-2 ${active ? 'accent-pill shadow-md' : 'theme-card theme-border theme-text-primary'}">
-                <div class="text-xs sm:text-sm font-extrabold">${LIFT_META[id].shortName}</div>
-                <div class="text-[10px] ${active ? 'opacity-90' : 'theme-text-muted'}">${appState.lifts[id].daySchedule}</div>
-              </button>
-            `;
-          }).join('')}
-        </section>
+      const unilateralPresets = [
+        { name: 'Bulgarian Split Squats', sets: 3, reps: '10 / leg', notes: 'Unilateral quad & glute focus' },
+        { name: 'Single-Leg RDLs', sets: 3, reps: '10 / leg', notes: 'Unilateral hamstring & hip stability' },
+        { name: 'Cable Step-Downs', sets: 3, reps: '12 / leg', notes: 'Controlled knee tracking' }
+      ];
 
-        <section class="theme-card border rounded-2xl p-4 space-y-3 shadow-md">
+      return `
+        <section class="theme-card border rounded-2xl p-3.5 space-y-3">
           <div class="flex items-center justify-between">
             <div>
-              <h2 class="text-base font-black theme-text-primary">${LIFT_META[liftId].shortName} Accessories</h2>
-              <p class="text-xs theme-text-muted">Cycle ${cycle} • ${WEEK_CONFIG[week].label}</p>
+              <h2 class="text-base font-black theme-text-primary">Accessories & Core</h2>
+              <p class="text-xs theme-text-muted">Cycle ${cycle} • Week ${week} • Tap sets to check off</p>
             </div>
-            <button onclick="openAddAccessoryModal('${liftId}')" class="px-3 py-1.5 rounded-xl accent-pill border text-xs font-extrabold">+ Add</button>
+            <button onclick="openAddAccessoryModal('${liftId}')" class="px-3 py-2 rounded-xl accent-pill border text-xs font-extrabold shadow-md">
+              + Add Exercise
+            </button>
           </div>
 
-          <div class="space-y-2.5">
-            ${items.map((item, idx) => `
-              <div class="theme-nested border rounded-xl p-3 space-y-2">
+          <div class="grid grid-cols-4 gap-1.5">
+            ${LIFT_ORDER.map(id => {
+              const m = LIFT_META[id];
+              const active = id === liftId;
+              return `
+                <button onclick="selectLift('${id}')" class="py-2 px-1 rounded-xl text-xs font-extrabold border transition ${active ? 'accent-chip theme-accent-text' : 'theme-nested border-transparent theme-text-muted'}">
+                  ${m.shortName}
+                </button>
+              `;
+            }).join('')}
+          </div>
+
+          <div class="flex items-center gap-1.5 overflow-x-auto no-scrollbar pt-1">
+            <span class="text-[10px] font-bold uppercase tracking-wider theme-text-muted shrink-0">Quick Add:</span>
+            ${unilateralPresets.map(p => `
+              <button onclick="quickAddPresetAccessory('${liftId}', '${p.name}', ${p.sets}, '${p.reps}', '${p.notes}')" class="px-2.5 py-1 rounded-lg theme-nested border theme-border text-[11px] font-bold theme-text-primary hover:opacity-85 shrink-0">
+                + ${p.name}
+              </button>
+            `).join('')}
+          </div>
+        </section>
+
+        <div class="space-y-3">
+          ${items.length === 0 ? `
+            <div class="theme-card border rounded-2xl p-8 text-center theme-text-muted text-sm">
+              No accessories added for ${meta.name} day yet. Tap <strong>+ Add Exercise</strong> above.
+            </div>
+          ` : items.map((item, idx) => {
+            const setsCount = Number(item.sets) || 3;
+            return `
+              <div class="theme-card border rounded-2xl p-4 space-y-3">
                 <div class="flex items-start justify-between gap-2">
                   <div>
-                    <div class="text-sm font-extrabold theme-text-primary">${item.name}</div>
-                    <div class="text-[11px] theme-text-muted">${item.sets} sets × ${item.reps}${item.notes ? ` • ${item.notes}` : ''}</div>
+                    <h3 class="text-sm sm:text-base font-extrabold theme-text-primary">${item.name}</h3>
+                    <div class="flex flex-wrap items-center gap-2 mt-1">
+                      <span class="text-xs font-mono font-bold theme-accent-text">${setsCount} sets × ${item.reps}</span>
+                      ${item.weight ? `<span class="text-xs font-mono theme-nested theme-text-secondary px-2 py-0.5 rounded border theme-border">${item.weight}</span>` : ''}
+                    </div>
+                    ${item.notes ? `<p class="text-[11px] theme-text-muted mt-1">${item.notes}</p>` : ''}
                   </div>
-                  <div class="flex items-center gap-1 shrink-0">
-                    <button onclick="openEditAccessoryModal('${liftId}', ${idx})" class="px-2 py-1 rounded-lg theme-card border theme-border text-[10px] font-bold theme-text-secondary">Edit</button>
-                    <button onclick="deleteAccessory('${liftId}', ${idx})" class="px-2 py-1 rounded-lg theme-card border theme-border text-[10px] font-bold theme-accent-text">Del</button>
+
+                  <div class="flex items-center gap-1.5 shrink-0">
+                    <button onclick="openEditAccessoryModal('${liftId}', ${idx})" class="p-2 rounded-xl theme-nested hover:opacity-85 theme-text-secondary text-xs font-bold border theme-border" title="Edit">
+                      ✎
+                    </button>
+                    <button onclick="deleteAccessory('${liftId}', ${idx})" class="p-2 rounded-xl theme-nested hover:opacity-85 theme-accent-text text-xs font-bold border theme-border" title="Delete">
+                      ✕
+                    </button>
                   </div>
                 </div>
-                <div class="flex items-center justify-between gap-2">
-                  <div class="flex items-center gap-1.5 flex-wrap">
-                    ${Array.from({ length: item.sets }, (_, sIdx) => {
-                      const key = `c${cycle}-w${week}-${liftId}-${item.id}-s${sIdx}`;
+
+                <div class="flex flex-wrap items-center justify-between gap-2 pt-2 border-t theme-border">
+                  <div class="flex items-center gap-1.5">
+                    <span class="text-[11px] theme-text-muted font-semibold">Load:</span>
+                    <input
+                      type="text"
+                      placeholder="e.g. 45 lbs"
+                      value="${item.weight || ''}"
+                      onchange="updateAccessoryWeight('${liftId}', ${idx}, this.value)"
+                      class="w-28 h-9 px-2.5 rounded-xl theme-input border text-xs font-mono focus:outline-none"
+                    />
+                  </div>
+
+                  <div class="flex items-center gap-1.5">
+                    ${Array.from({ length: setsCount }, (_, sIdx) => {
+                      const key = `c${cycle}-w${week}-${item.id}-${sIdx}`;
                       const done = !!appState.accCompleted[key];
                       return `
-                        <button onclick="toggleAccSet('${key}')" class="w-9 h-9 rounded-lg border font-mono text-xs font-black transition ${done ? 'accent-pill' : 'theme-card theme-border theme-text-primary'}">
-                          ${done ? '✓' : sIdx + 1}
+                        <button onclick="toggleAccSet('${key}')" class="w-10 h-10 rounded-xl font-mono text-xs font-black border transition active:scale-90 ${done ? 'accent-pill shadow-md' : 'theme-nested theme-border theme-text-primary'}">
+                          ${done ? '✓' : `S${sIdx + 1}`}
                         </button>
                       `;
                     }).join('')}
                   </div>
-                  <input type="text" value="${(item.weight || '').replace(/"/g, '&quot;')}" placeholder="Load" onchange="updateAccessoryWeight('${liftId}', ${idx}, this.value)" class="w-20 h-9 px-2 rounded-lg theme-input border text-xs font-mono text-center" />
                 </div>
               </div>
-            `).join('')}
-          </div>
-        </section>
+            `;
+          }).join('')}
+        </div>
       `;
+    }
+
+    function quickAddPresetAccessory(liftId, name, sets, reps, notes) {
+      appState.accessories[liftId].push({
+        id: 'acc-' + Date.now(),
+        name,
+        sets,
+        reps,
+        weight: '',
+        notes
+      });
+      saveState();
+      renderApp();
+      showToast('Added ' + name);
     }
 
     function updateAccessoryWeight(liftId, idx, val) {
@@ -1459,16 +1548,26 @@
           <div class="flex items-center justify-between">
             <div>
               <h3 class="text-xs font-extrabold uppercase tracking-wider theme-text-secondary">Bodyweight Log by Cycle (${units})</h3>
-              <p class="text-[11px] theme-text-muted mt-0.5">Used to calculate your strength-to-weight ratios</p>
+              <p class="text-[11px] theme-text-muted">Pre-loaded from Statistics tab • Editable per cycle</p>
             </div>
           </div>
-          <div class="grid grid-cols-3 sm:grid-cols-5 gap-2">
-            ${Array.from({ length: Math.max(5, appState.activeCycle) }, (_, i) => i + 1).map(c => `
-              <div class="theme-nested border rounded-xl p-2 text-center">
-                <label class="block text-[10px] font-bold theme-text-muted mb-1">Cycle ${c}</label>
-                <input type="number" step="0.1" value="${appState.bodyweight[c] || ''}" placeholder="—" onchange="updateBodyweight(${c}, this.value)" class="w-full theme-input border rounded-lg px-2 py-1 text-center font-mono text-xs font-bold" />
-              </div>
-            `).join('')}
+          <div class="grid grid-cols-3 sm:grid-cols-6 gap-2">
+            ${Array.from({ length: Math.max(6, appState.activeCycle) }, (_, i) => i + 1).map(c => {
+              const bw = appState.bodyweight[c] ?? '';
+              return `
+                <div class="theme-nested border rounded-xl p-2 text-center">
+                  <div class="text-[10px] font-bold theme-text-muted mb-1">Cycle ${c}</div>
+                  <input
+                    type="number"
+                    step="0.1"
+                    placeholder="—"
+                    value="${bw}"
+                    onchange="updateBodyweight(${c}, this.value)"
+                    class="w-full theme-input border rounded-lg py-1 text-center font-mono text-xs font-bold focus:outline-none"
+                  />
+                </div>
+              `;
+            }).join('')}
           </div>
         </section>
 
